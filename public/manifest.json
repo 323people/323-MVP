@@ -1,0 +1,16 @@
+{
+  "name": "323 - AI 맞춤 건강 관리",
+  "short_name": "323",
+  "description": "160만 유튜버 이지은 코치의 AI 맞춤 식단 & 운동 추천",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAFAFA",
+  "theme_color": "#FF6B35",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "64x64",
+      "type": "image/x-icon"
+    }
+  ]
+}
