@@ -78,15 +78,30 @@ export default function SurveyContainer({ questions }: SurveyContainerProps) {
       setComplete(true);
 
       try {
-        const res = await fetch("/api/survey", {
+        // 1. Save survey
+        const surveyRes = await fetch("/api/survey", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ sessionId, answers }),
         });
 
-        if (res.ok) {
-          const data = await res.json();
-          setRecommendationId(data.responseId ?? null);
+        if (surveyRes.ok) {
+          const surveyData = await surveyRes.json();
+
+          // 2. Generate AI recommendation
+          const recRes = await fetch("/api/ai/recommend", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              responseId: surveyData.responseId,
+              answers,
+            }),
+          });
+
+          if (recRes.ok) {
+            const recData = await recRes.json();
+            setRecommendationId(recData.recommendationId ?? null);
+          }
         }
       } catch {
         // Error handled in SurveyComplete
