@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { callAIStreaming, type AIMessage } from "@/lib/ai-client";
 
 export async function POST(request: NextRequest) {
@@ -62,8 +63,9 @@ export async function POST(request: NextRequest) {
       .order("created_at", { ascending: true })
       .limit(20);
 
-    // 4. Load system prompt
-    const { data: promptData } = await supabase
+    // 4. Load system prompt (requires service_role due to RLS)
+    const adminClient = createAdminClient();
+    const { data: promptData } = await adminClient
       .from("system_prompts")
       .select("prompt_text")
       .eq("name", "chat_assistant")

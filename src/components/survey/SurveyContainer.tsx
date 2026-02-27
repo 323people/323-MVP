@@ -28,6 +28,7 @@ export default function SurveyContainer({ questions }: SurveyContainerProps) {
     sessionId,
     isComplete,
     isLoading,
+    error,
     setAnswer,
     nextStep,
     prevStep,
@@ -36,6 +37,8 @@ export default function SurveyContainer({ questions }: SurveyContainerProps) {
     setComplete,
     setLoading,
     setRecommendationId,
+    setRecommendationContent,
+    setError,
   } = useSurveyStore();
 
   // Initialize on first render
@@ -101,10 +104,15 @@ export default function SurveyContainer({ questions }: SurveyContainerProps) {
           if (recRes.ok) {
             const recData = await recRes.json();
             setRecommendationId(recData.recommendationId ?? null);
+            setRecommendationContent(recData.content ?? null);
+          } else {
+            setError("AI 추천 생성에 실패했습니다. 잠시 후 다시 시도해 주세요.");
           }
+        } else {
+          setError("설문 저장에 실패했습니다.");
         }
       } catch {
-        // Error handled in SurveyComplete
+        setError("네트워크 오류가 발생했습니다.");
       } finally {
         setLoading(false);
       }
@@ -121,6 +129,8 @@ export default function SurveyContainer({ questions }: SurveyContainerProps) {
     setLoading,
     setComplete,
     setRecommendationId,
+    setRecommendationContent,
+    setError,
     nextStep,
   ]);
 
@@ -160,7 +170,18 @@ export default function SurveyContainer({ questions }: SurveyContainerProps) {
 
   // Complete / Loading screen
   if (isComplete) {
-    return <SurveyComplete isLoading={isLoading} onComplete={handleComplete} />;
+    return (
+      <SurveyComplete
+        isLoading={isLoading}
+        error={error}
+        onComplete={handleComplete}
+        onRetry={() => {
+          setError(null);
+          setComplete(false);
+          setLoading(false);
+        }}
+      />
+    );
   }
 
   if (!currentQuestion) return null;

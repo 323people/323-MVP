@@ -7,32 +7,45 @@ import ResultContainer from "@/components/result/ResultContainer";
 
 export default function ResultPage() {
   const router = useRouter();
-  const { recommendationId, isComplete } = useSurveyStore();
+  const { recommendationId, recommendationContent, isComplete } = useSurveyStore();
   const [content, setContent] = useState<Record<string, unknown> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isComplete || !recommendationId) {
+    if (!isComplete) {
       router.replace("/survey");
       return;
     }
 
-    async function fetchResult() {
-      try {
-        const res = await fetch(`/api/ai/result?id=${recommendationId}`);
-        if (!res.ok) throw new Error("결과를 불러올 수 없습니다.");
-        const data = await res.json();
-        setContent(data.content);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "에러가 발생했습니다.");
-      } finally {
-        setLoading(false);
-      }
+    // Use stored content first (available immediately after AI call)
+    if (recommendationContent) {
+      setContent(recommendationContent);
+      setLoading(false);
+      return;
     }
 
-    fetchResult();
-  }, [recommendationId, isComplete, router]);
+    // Fallback: fetch from DB if we have an ID but no cached content
+    if (recommendationId) {
+      async function fetchResult() {
+        try {
+          const res = await fetch(`/api/ai/result?id=${recommendationId}`);
+          if (!res.ok) throw new Error("결과를 불러올 수 없습니다.");
+          const data = await res.json();
+          setContent(data.content);
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "에러가 발생했습니다.");
+        } finally {
+          setLoading(false);
+        }
+      }
+      fetchResult();
+      return;
+    }
+
+    // No content and no ID - redirect
+    router.replace("/survey");
+  }, [recommendationId, recommendationContent, isComplete, router]);
 
   if (loading) {
     return (

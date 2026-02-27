@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { callAI, type AIMessage } from "@/lib/ai-client";
 
 // 설문 답변 value → 한국어 label 매핑
@@ -104,9 +105,10 @@ export async function POST(request: NextRequest) {
     }
 
     const supabase = await createClient();
+    const adminClient = createAdminClient();
 
-    // 1. Load active system prompts
-    const { data: prompts } = await supabase
+    // 1. Load active system prompts (requires service_role due to RLS)
+    const { data: prompts } = await adminClient
       .from("system_prompts")
       .select("name, prompt_text")
       .eq("is_active", true)

@@ -9,6 +9,8 @@ interface SurveyState {
   isComplete: boolean;
   isLoading: boolean;
   recommendationId: string | null;
+  recommendationContent: Record<string, unknown> | null;
+  error: string | null;
 
   setAnswer: (questionId: string, answer: unknown) => void;
   nextStep: () => void;
@@ -18,6 +20,8 @@ interface SurveyState {
   setComplete: (complete: boolean) => void;
   setLoading: (loading: boolean) => void;
   setRecommendationId: (id: string | null) => void;
+  setRecommendationContent: (content: Record<string, unknown> | null) => void;
+  setError: (error: string | null) => void;
   reset: () => void;
 }
 
@@ -31,6 +35,8 @@ export const useSurveyStore = create<SurveyState>()(
       isComplete: false,
       isLoading: false,
       recommendationId: null,
+      recommendationContent: null,
+      error: null,
 
       setAnswer: (questionId, answer) =>
         set((state) => ({
@@ -52,6 +58,8 @@ export const useSurveyStore = create<SurveyState>()(
       setComplete: (complete) => set({ isComplete: complete }),
       setLoading: (loading) => set({ isLoading: loading }),
       setRecommendationId: (id) => set({ recommendationId: id }),
+      setRecommendationContent: (content) => set({ recommendationContent: content }),
+      setError: (error) => set({ error }),
 
       reset: () =>
         set({
@@ -62,6 +70,8 @@ export const useSurveyStore = create<SurveyState>()(
           isComplete: false,
           isLoading: false,
           recommendationId: null,
+          recommendationContent: null,
+          error: null,
         }),
     }),
     {

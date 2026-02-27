@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Progress } from "@/components/ui/progress";
 
@@ -13,15 +13,20 @@ const loadingMessages = [
 
 interface SurveyCompleteProps {
   isLoading: boolean;
+  error?: string | null;
   onComplete?: () => void;
+  onRetry?: () => void;
 }
 
 export default function SurveyComplete({
   isLoading,
+  error,
   onComplete,
+  onRetry,
 }: SurveyCompleteProps) {
   const [messageIndex, setMessageIndex] = useState(0);
   const [progress, setProgress] = useState(0);
+  const completedRef = useRef(false);
 
   useEffect(() => {
     if (!isLoading) return;
@@ -43,12 +48,34 @@ export default function SurveyComplete({
   }, [isLoading]);
 
   useEffect(() => {
-    if (!isLoading && progress > 0) {
+    if (!isLoading && !error && !completedRef.current) {
+      completedRef.current = true;
       setProgress(100);
       const timeout = setTimeout(() => onComplete?.(), 500);
       return () => clearTimeout(timeout);
     }
-  }, [isLoading, progress, onComplete]);
+  }, [isLoading, error, onComplete]);
+
+  // Error state
+  if (!isLoading && error) {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center px-4 text-center">
+        <div className="flex h-20 w-20 items-center justify-center rounded-full bg-red-100">
+          <span className="text-4xl">&#128533;</span>
+        </div>
+        <p className="mt-6 text-lg font-semibold">추천 생성에 실패했어요</p>
+        <p className="mt-2 text-sm text-muted-foreground">{error}</p>
+        {onRetry && (
+          <button
+            onClick={onRetry}
+            className="mt-6 rounded-full bg-primary px-6 py-2 text-sm font-medium text-white"
+          >
+            다시 시도하기
+          </button>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center px-4">

@@ -1,6 +1,15 @@
 const AI_PRIMARY_MODEL = process.env.AI_PRIMARY_MODEL || "gemini-2.0-flash";
 const AI_QUALITY_MODEL = process.env.AI_QUALITY_MODEL || "claude-opus-4-6";
 
+// Fallback models when primary hits quota limits (429)
+const GEMINI_FALLBACK_MODELS = [
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+  "gemini-2.0-flash-lite",
+  "gemini-2.0-flash",
+  "gemini-2.5-pro",
+];
+
 type AIProvider = "gemini" | "claude";
 
 function getProvider(model: string): AIProvider {
@@ -17,6 +26,13 @@ export interface AIResponse {
   content: string;
   tokensUsed: number;
   model: string;
+}
+
+class QuotaExceededError extends Error {
+  constructor(model: string) {
+    super(`Quota exceeded for ${model}`);
+    this.name = "QuotaExceededError";
+  }
 }
 
 async function callGemini(
@@ -40,7 +56,8 @@ async function callGemini(
   }
   body.generationConfig = {
     temperature: 0.7,
-    maxOutputTokens: 4096,
+    maxOutputTokens: 16384,
+    responseMimeType: "application/json",
   };
 
   const res = await fetch(
@@ -54,6 +71,9 @@ async function callGemini(
 
   if (!res.ok) {
     const error = await res.text();
+    if (res.status === 429) {
+      throw new QuotaExceededError(model);
+    }
     throw new Error(`Gemini API error: ${res.status} ${error}`);
   }
 
@@ -65,6 +85,33 @@ async function callGemini(
     (data.usageMetadata?.candidatesTokenCount || 0);
 
   return { content: text, tokensUsed, model };
+}
+
+async function callGeminiWithFallback(
+  messages: AIMessage[],
+  primaryModel: string
+): Promise<AIResponse> {
+  // Try primary model first
+  try {
+    return await callGemini(messages, primaryModel);
+  } catch (err) {
+    if (!(err instanceof QuotaExceededError)) throw err;
+    console.log(`Quota exceeded for ${primaryModel}, trying fallbacks...`);
+  }
+
+  // Try fallback models (skip primary)
+  for (const fallback of GEMINI_FALLBACK_MODELS) {
+    if (fallback === primaryModel) continue;
+    try {
+      console.log(`Trying fallback model: ${fallback}`);
+      return await callGemini(messages, fallback);
+    } catch (err) {
+      if (!(err instanceof QuotaExceededError)) throw err;
+      console.log(`Quota exceeded for ${fallback} too, trying next...`);
+    }
+  }
+
+  throw new Error("All Gemini models quota exceeded. Please try again later.");
 }
 
 async function callClaude(
@@ -120,7 +167,7 @@ export async function callAI(
   const provider = getProvider(model);
 
   if (provider === "gemini") {
-    return callGemini(messages, model);
+    return callGeminiWithFallback(messages, model);
   }
   return callClaude(messages, model);
 }
@@ -135,7 +182,32 @@ export async function callAIStreaming(
   if (provider === "claude") {
     return streamClaude(messages, model);
   }
-  return streamGemini(messages, model);
+  return streamGeminiWithFallback(messages, model);
+}
+
+async function streamGeminiWithFallback(
+  messages: AIMessage[],
+  primaryModel: string
+): Promise<ReadableStream<Uint8Array>> {
+  try {
+    return await streamGemini(messages, primaryModel);
+  } catch (err) {
+    if (!(err instanceof QuotaExceededError)) throw err;
+    console.log(`Streaming quota exceeded for ${primaryModel}, trying fallbacks...`);
+  }
+
+  for (const fallback of GEMINI_FALLBACK_MODELS) {
+    if (fallback === primaryModel) continue;
+    try {
+      console.log(`Trying streaming fallback: ${fallback}`);
+      return await streamGemini(messages, fallback);
+    } catch (err) {
+      if (!(err instanceof QuotaExceededError)) throw err;
+      console.log(`Streaming quota exceeded for ${fallback} too, trying next...`);
+    }
+  }
+
+  throw new Error("All Gemini models quota exceeded. Please try again later.");
 }
 
 async function streamClaude(
@@ -232,7 +304,7 @@ async function streamGemini(
   }
   body.generationConfig = {
     temperature: 0.7,
-    maxOutputTokens: 4096,
+    maxOutputTokens: 16384,
   };
 
   const res = await fetch(
@@ -246,6 +318,9 @@ async function streamGemini(
 
   if (!res.ok) {
     const error = await res.text();
+    if (res.status === 429) {
+      throw new QuotaExceededError(model);
+    }
     throw new Error(`Gemini streaming error: ${res.status} ${error}`);
   }
 
